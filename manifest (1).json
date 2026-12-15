@@ -1,0 +1,19 @@
+{
+  "name": "Telemetri Cahaya: LDR & Fotodioda",
+  "short_name": "Telemetri Cahaya",
+  "description": "Dashboard telemetri sensor LDR dan fotodioda real-time via serial (Arduino).",
+  "id": "/",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0B1120",
+  "theme_color": "#0B1120",
+  "lang": "id",
+  "categories": ["utilities", "education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

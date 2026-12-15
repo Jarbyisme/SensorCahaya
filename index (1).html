@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Telemetri Cahaya: LDR & Fotodioda</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0B1120">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root{--bg:#0B1120;--card:#1E293B;--inner:#0F172A;--bd:#334155;--tx:#F8FAFC;--mu:#94A3B8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 "Segoe UI",system-ui,sans-serif;padding:max(14px,env(safe-area-inset-top)) 14px 14px}
+h1{font-size:18px;margin:0}
+header{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:12px}
+.st{display:flex;align-items:center;gap:6px;color:var(--mu);font-size:12px;margin-top:3px}
+.dot{width:9px;height:9px;border-radius:50%;background:#F59E0B}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+button,select,input{font:inherit;border-radius:6px;border:0}
+button{background:#334155;color:var(--tx);padding:7px 12px;font-weight:600;cursor:pointer}
+button:hover{filter:brightness(1.15)}
+.b-a{background:#2563EB}.b-s{background:#15803D}
+input,select{background:var(--inner);color:var(--tx);border:1px solid var(--bd);padding:6px 8px;width:100%}
+#lamp{background:#1E293B;color:#94A3B8;padding:5px 12px;border-radius:6px;font-weight:700;font-size:12px}
+nav{display:flex;gap:4px;overflow-x:auto;margin-bottom:12px}
+nav button{background:var(--card);color:var(--mu);white-space:nowrap}
+nav button.on{background:#2563EB;color:#fff}
+.tab{display:none}.tab.on{display:block}
+h2{font-size:11px;color:var(--mu);margin:12px 0 6px;letter-spacing:.05em}
+.g{display:grid;gap:10px}
+.g2{grid-template-columns:repeat(2,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}
+.g23{grid-template-columns:2fr 3fr}
+@media(max-width:720px){.g4,.g3,.g23{grid-template-columns:repeat(2,1fr)}.g23{grid-template-columns:1fr}}
+.c{background:var(--card);border:1px solid var(--bd);border-top:3px solid var(--k,#FBBF24);border-radius:6px;padding:10px 12px}
+.c .t{font-size:11px;font-weight:700;color:var(--mu)}
+.c .v{font-size:20px;font-weight:700;color:var(--k);margin-top:4px}
+.box{background:var(--inner);padding:7px 10px;border-radius:4px;font:700 12px Consolas,monospace;color:#E2E8F0;margin:4px 0 8px;overflow-x:auto}
+.box div{white-space:pre}
+.big{font-size:20px;font-weight:700;color:#FBBF24}
+canvas{width:100%;height:340px;background:var(--inner);border:1px solid var(--bd);border-radius:4px;display:block}
+table{width:100%;border-collapse:collapse;background:var(--inner)}
+th,td{padding:9px 6px;text-align:center;border-bottom:1px solid var(--bd);font-size:13px}
+th{background:var(--card);color:var(--mu)}
+tr.sel td{background:#1E3A8A}
+label.l{display:block;font-size:11px;font-weight:700;color:var(--mu);margin-bottom:3px}
+.ib{background:var(--inner);padding:8px;border-radius:4px}
+.msg{color:#93C5FD;font-weight:700;margin:8px 0}
+.leg{font-weight:700;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Sistem Telemetri Sensor Cahaya</h1>
+    <div class="st"><span class="dot" id="dot"></span><span id="status">Belum terhubung. Tekan “Sambung”.</span></div>
+  </div>
+  <div class="row">
+    <span id="lamp">LAMPU: OFF</span>
+    <button class="b-a" id="btnConn">Sambung</button>
+    <button id="btnReset">Reset</button>
+    <button id="btnInstall" hidden>Pasang Aplikasi</button>
+  </div>
+</header>
+
+<nav id="nav">
+  <button class="on" data-t="t1">Dashboard Telemetri</button>
+  <button data-t="t2">Grafik ADC</button>
+  <button data-t="t3">Respon Spektral</button>
+  <button data-t="t4">Kalibrasi & Referensi</button>
+</nav>
+
+<section class="tab on" id="t1">
+  <h2>PEMBACAAN UTAMA</h2>
+  <div class="g g2">
+    <div class="c" style="--k:#FBBF24"><div class="t">ADC SENSOR LDR</div><div class="v" id="ldrAdc">---</div></div>
+    <div class="c" style="--k:#38BDF8"><div class="t">ADC FOTODIODA</div><div class="v" id="fdAdc">---</div></div>
+  </div>
+  <h2>PARAMETER KELISTRIKAN SENSOR</h2>
+  <div class="g g4">
+    <div class="c" style="--k:#FCD34D"><div class="t">TEGANGAN LDR (Vout)</div><div class="v" id="ldrMv">--- mV</div></div>
+    <div class="c" style="--k:#FB923C"><div class="t">RESISTANSI LDR</div><div class="v" id="ldrOhm">--- Ω</div></div>
+    <div class="c" style="--k:#7DD3FC"><div class="t">TEGANGAN FD (Vout)</div><div class="v" id="fdMv">--- mV</div></div>
+    <div class="c" style="--k:#34D399"><div class="t">ARUS FOTODIODA</div><div class="v" id="fdUa">--- µA</div></div>
+  </div>
+  <h2>ANALISIS DINAMIS & STATISTIK</h2>
+  <div class="g g23">
+    <div class="c" style="--k:#F59E0B">
+      <div class="t">LAJU RECOVERY LDR</div>
+      <div id="recState" style="color:#CBD5E1;margin:4px 0 6px">Menunggu perubahan cahaya...</div>
+      <div class="big" id="recTime">Waktu: --- ms</div>
+      <div class="box"><div id="recR1">R Awal : ---</div><div id="recR2">R Akhir: ---</div></div>
+      <div class="t" id="recRate">Laju: --- ADC/s</div>
+    </div>
+    <div class="c" style="--k:#38BDF8">
+      <div class="t">STATISTIK REAL-TIME (RATA-RATA, STD DEV & ERROR REFERENSI)</div>
+      <div class="t" style="margin-top:8px">Sensor LDR:</div>
+      <div class="box"><div id="s1">ADC  | Min: -  Max: -  Avg: -  Std: -</div><div id="s2">Vout | Avg: -  | Std: -  | Err Ref: -</div><div id="s3">R    | Avg: -  | Std: -  | Err Ref: -</div></div>
+      <div class="t">Sensor Fotodioda:</div>
+      <div class="box"><div id="s4">ADC  | Min: -  Max: -  Avg: -  Std: -</div><div id="s5">Vout | Avg: -  | Std: -  | Err Ref: -</div><div id="s6">Arus | Avg: -  | Std: -  | Err Ref: -</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="tab" id="t2">
+  <div class="c">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <div class="t">PERBANDINGAN REAL-TIME ADC LDR vs FOTODIODA (0 - 1023)</div>
+      <div class="row"><span class="leg" style="color:#FBBF24">● LDR</span><span class="leg" style="color:#38BDF8">● Fotodioda</span><span class="leg" style="color:#EF4444" id="legTh"></span></div>
+    </div>
+    <canvas id="chart"></canvas>
+  </div>
+</section>
+
+<section class="tab" id="t3">
+  <div class="c" style="margin-bottom:10px">
+    <div class="t" style="margin-bottom:8px">RESPON SPEKTRAL FILTER: PANJANG GELOMBANG, WARNA CAHAYA, ΔR/ΔLUX & ΔI/ΔLUX</div>
+    <div class="row"><div style="min-width:200px"><select id="filt"></select></div><b id="filtEst" style="color:#38BDF8;font-size:13px">Pilih warna cahaya untuk melihat ΔR / Δlux dan ΔI / Δlux.</b></div>
+  </div>
+  <div style="overflow-x:auto"><table><thead><tr><th>Panjang Gelombang</th><th>Warna Cahaya</th><th>Respon LDR (ΔR / Δlux)</th><th>Respon Fotodioda (ΔI / Δlux)</th></tr></thead><tbody id="spec"></tbody></table></div>
+</section>
+
+<section class="tab" id="t4">
+  <div class="c" style="margin-bottom:10px">
+    <div class="t" style="margin-bottom:8px">OFFSET ADC & AMBANG GRAFIK</div>
+    <div class="row">
+      <button id="calLdr">Rekam Offset LDR</button><button id="calFd">Rekam Offset FD</button>
+      <span class="t" style="margin-left:10px">Ambang ADC:</span><input id="thIn" style="width:90px;text-align:center" inputmode="numeric">
+      <button class="b-a" id="thApply">Terapkan Ambang</button>
+    </div>
+  </div>
+  <div class="c" style="--k:#38BDF8;margin-bottom:10px">
+    <div class="t" style="margin-bottom:8px">NILAI REFERENSI UNTUK PERHITUNGAN ERROR (% ERROR)</div>
+    <div class="g g4" style="margin-bottom:8px">
+      <div class="ib"><label class="l">Ref. Vout LDR (mV):</label><input id="rLdrMv" inputmode="decimal"></div>
+      <div class="ib"><label class="l">Ref. R LDR (Ω):</label><input id="rLdrOhm" inputmode="decimal"></div>
+      <div class="ib"><label class="l">Ref. Vout FD (mV):</label><input id="rFdMv" inputmode="decimal"></div>
+      <div class="ib"><label class="l">Ref. Arus FD (µA):</label><input id="rFdUa" inputmode="decimal"></div>
+    </div>
+    <div class="row"><button class="b-a" id="refApply">Terapkan Referensi</button><button id="refCap">Jadikan Pembacaan Saat Ini Sebagai Referensi</button></div>
+  </div>
+  <div class="c" style="--k:#34D399">
+    <div class="t" style="margin-bottom:8px">PARAMETER KALIBRASI AKTIF & PENYIMPANAN</div>
+    <div class="g g3">
+      <div class="ib"><label class="l">Offset LDR</label><b id="iLdr"></b></div>
+      <div class="ib"><label class="l">Offset Fotodioda</label><b id="iFd"></b></div>
+      <div class="ib"><label class="l">Ambang Grafik</label><b id="iTh"></b></div>
+    </div>
+    <div class="msg" id="calMsg">Kalibrasi default aktif (belum dikalibrasi).</div>
+    <div class="row">
+      <button class="b-s" id="calSave">Simpan (+ unduh calibration.json)</button>
+      <button id="calLoad">Muat dari File</button>
+      <button id="calReset">Reset Kalibrasi</button>
+      <input type="file" id="calFile" accept=".json,application/json" hidden>
+    </div>
+  </div>
+</section>
+
+<script>
+// ===== Parameter (sama dengan skrip Python) =====
+const BAUD=115200, V_REF=5.0, R_FIXED_LDR=10000, R_LOAD_FD=10000, LDR_DARK_IS_HIGH=true;
+const REC_DELTA=80, DEF_TH=600, MAXPTS=60, BASE_LUX=100, LS_KEY="telemetri-calibration";
+const SPEC=[["380 - 450 nm","Violet",415,.40,.45],["450 - 495 nm","Biru",470,.68,.72],["495 - 570 nm","Hijau",530,1,1],
+["570 - 590 nm","Kuning",580,.90,.92],["590 - 620 nm","Oranye",605,.80,.84],["620 - 750 nm","Merah",660,.70,.76]];
+
+const $=id=>document.getElementById(id), set=(id,t)=>$(id).textContent=t;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const S={ldrOff:0,fdOff:0,th:DEF_TH,ref:{ldrMv:null,ldrOhm:null,fdMv:null,fdUa:null},
+  rawLdr:null,rawFd:null,L:{},buf:{},rec:{},lastAdc:null,lastOhm:null};
+function resetBuf(){S.buf={ldr:[],fd:[],ldrMv:[],ldrOhm:[],fdMv:[],fdUa:[]};
+  S.lastAdc=null;S.lastOhm=null;S.rec={t:null,adc:null,ohm:null,dir:null}}
+resetBuf();
+
+// ===== Helper perhitungan =====
+const calAdc=(raw,off)=>clamp(Math.trunc(raw)-Math.trunc(off),0,1023);
+function fmtOhm(o){if(o==null||!isFinite(o))return"∞ Ω";if(o>=1e6)return(o/1e6).toFixed(2)+" MΩ";if(o>=1e3)return(o/1e3).toFixed(2)+" kΩ";return o.toFixed(0)+" Ω"}
+function fmtDr(d){if(d==null||!isFinite(d))return"---";const a=Math.abs(d);if(a>=1e6)return(d/1e6).toFixed(2)+" MΩ/lux";if(a>=1e3)return(d/1e3).toFixed(2)+" kΩ/lux";return d.toFixed(1)+" Ω/lux"}
+function stats(a){if(!a.length)return null;const n=a.length,m=a.reduce((x,y)=>x+y,0)/n;
+  return{min:Math.min(...a),max:Math.max(...a),avg:m,std:Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/n)}}
+function errStr(v,r){if(v==null||r==null||r===0)return"-";const e=(v-r)/r*100;return(e>=0?"+":"")+e.toFixed(2)+"%"}
+function electrical(ldr,fd){
+  const lv=ldr/1023*V_REF, mv=lv*1000; let ohm;
+  if(LDR_DARK_IS_HIGH){ohm=lv>=V_REF-.002?Infinity:lv<=.001?1:R_FIXED_LDR*(lv/(V_REF-lv))}
+  else{ohm=lv<=.002?Infinity:R_FIXED_LDR*((V_REF-lv)/lv)}
+  const fv=fd/1023*V_REF;
+  return{ldrMv:mv,ldrOhm:ohm,fdMv:fv*1000,fdUa:fv/R_LOAD_FD*1e6};
+}
+
+// ===== Tampilan statistik =====
+function updateStats(){
+  const b=S.buf,L=S.L,R=S.ref; let s;
+  if(s=stats(b.ldr))set("s1",`ADC  | Min: ${s.min}  Max: ${s.max}  Avg: ${s.avg.toFixed(1)}  Std: ${s.std.toFixed(1)}`);
+  if(s=stats(b.ldrMv))set("s2",`Vout | Avg: ${s.avg.toFixed(1)} mV | Std: ${s.std.toFixed(1)} mV | Err Ref: ${errStr(L.ldrMv,R.ldrMv)}`);
+  if(s=stats(b.ldrOhm)){const cur=(L.ldrOhm==null||!isFinite(L.ldrOhm))?null:L.ldrOhm;
+    set("s3",`R    | Avg: ${fmtOhm(s.avg)} | Std: ${fmtOhm(s.std)} | Err Ref: ${errStr(cur,R.ldrOhm)}`)}
+  if(s=stats(b.fd))set("s4",`ADC  | Min: ${s.min}  Max: ${s.max}  Avg: ${s.avg.toFixed(1)}  Std: ${s.std.toFixed(1)}`);
+  if(s=stats(b.fdMv))set("s5",`Vout | Avg: ${s.avg.toFixed(1)} mV | Std: ${s.std.toFixed(1)} mV | Err Ref: ${errStr(L.fdMv,R.fdMv)}`);
+  if(s=stats(b.fdUa))set("s6",`Arus | Avg: ${s.avg.toFixed(2)} µA | Std: ${s.std.toFixed(2)} µA | Err Ref: ${errStr(L.fdUa,R.fdUa)}`);
+}
+function showElectrical(){const L=S.L;
+  set("ldrAdc",L.ldr);set("fdAdc",L.fd);
+  set("ldrMv",L.ldrMv.toFixed(1)+" mV");set("ldrOhm",fmtOhm(L.ldrOhm));
+  set("fdMv",L.fdMv.toFixed(1)+" mV");set("fdUa",L.fdUa.toFixed(1)+" µA");}
+
+// ===== Recovery LDR =====
+function updateRecovery(adc,ohm,now){
+  const r=S.rec;
+  if(S.lastAdc==null){S.lastAdc=adc;S.lastOhm=ohm;return}
+  const d=adc-S.lastAdc;
+  if(Math.abs(d)>=REC_DELTA&&r.t==null){
+    r.t=now;r.adc=S.lastAdc;r.ohm=S.lastOhm;r.dir=d>0?"Terang -> Gelap":"Gelap -> Terang";
+    set("recState",`Transisi (${r.dir})...`);set("recR1","R Awal : "+fmtOhm(r.ohm));set("recR2","R Akhir: mengukur...");
+  }else if(r.t!=null){
+    const el=now-r.t,da=Math.abs(adc-r.adc);
+    if(el>=0.3&&da>=REC_DELTA){
+      const rate=da/el;
+      set("recState",`Selesai (${r.dir})`);set("recTime",`Waktu: ${(el*1000).toFixed(0)} ms`);
+      set("recR1","R Awal : "+fmtOhm(r.ohm));set("recR2","R Akhir: "+fmtOhm(ohm));
+      if(r.ohm!=null&&isFinite(r.ohm)&&isFinite(ohm))
+        set("recRate",`Laju: ${rate.toFixed(1)} ADC/s (${fmtOhm(Math.abs(ohm-r.ohm)/el)}/s)`);
+      else set("recRate",`Laju: ${rate.toFixed(1)} ADC/s`);
+      S.rec={t:null,adc:null,ohm:null,dir:null};
+    }
+  }
+  S.lastAdc=adc;S.lastOhm=ohm;
+}
+
+// ===== Spektral =====
+function computeSpec(lf,ff){
+  const L=S.L,baseR=(L.ldrOhm!=null&&isFinite(L.ldrOhm))?L.ldrOhm:R_FIXED_LDR,baseI=L.fdUa!=null?L.fdUa:250;
+  const dl=BASE_LUX*ff; if(dl<=0)return[null,null];
+  return[(-baseR*lf)/dl,(baseI*ff)/dl];
+}
+function buildSpec(){
+  $("filt").innerHTML=SPEC.map(s=>`<option>${s[1]} (${s[0]})</option>`).join("");
+  $("filt").value="Hijau (495 - 570 nm)";
+  $("spec").innerHTML=SPEC.map(s=>`<tr id="sp-${s[1]}"><td>${s[0]} (${s[2]} nm)</td><td>${s[1]}</td><td></td><td></td></tr>`).join("");
+  $("filt").onchange=refreshSpec;
+}
+function refreshSpec(){
+  const sel=$("filt").value;
+  for(const[wl,col,,lf,ff]of SPEC){
+    const[dr,di]=computeSpec(lf,ff),a=fmtDr(dr),b=di!=null?(di>=0?"+":"")+di.toFixed(3)+" µA/lux":"---";
+    const tr=$("sp-"+col);tr.cells[2].textContent=a;tr.cells[3].textContent=b;
+    const on=`${col} (${wl})`===sel;tr.className=on?"sel":"";
+    if(on)set("filtEst",`${col} [${wl}]  |  ΔR/Δlux: ${a}  |  ΔI/Δlux: ${b}`);
+  }
+}
+
+// ===== Grafik =====
+function drawChart(){
+  const cv=$("chart"),dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  if(w<60||h<40)return;
+  cv.width=w*dpr;cv.height=h*dpr;const c=cv.getContext("2d");c.scale(dpr,dpr);
+  const pl=46,pr=18,pt=16,pb=26,pw=w-pl-pr,ph=h-pt-pb,Y=v=>pt+ph-v/1023*ph;
+  c.font="11px sans-serif";c.textAlign="right";c.textBaseline="middle";
+  for(const v of[0,256,512,768,1023]){c.strokeStyle="#1E293B";c.beginPath();c.moveTo(pl,Y(v));c.lineTo(pl+pw,Y(v));c.stroke();
+    c.fillStyle="#64748B";c.fillText(v,pl-8,Y(v))}
+  c.strokeStyle="#EF4444";c.setLineDash([5,4]);c.beginPath();c.moveTo(pl,Y(S.th));c.lineTo(pl+pw,Y(S.th));c.stroke();c.setLineDash([]);
+  const plot=(d,col)=>{if(d.length<2)return;const sx=pw/(MAXPTS-1),o=MAXPTS-d.length;
+    c.strokeStyle=col;c.lineWidth=2.5;c.beginPath();
+    d.forEach((v,i)=>{const x=pl+(o+i)*sx,y=Y(clamp(v,0,1023));i?c.lineTo(x,y):c.moveTo(x,y)});c.stroke();
+    const lx=pl+(o+d.length-1)*sx,ly=Y(clamp(d[d.length-1],0,1023));
+    c.fillStyle=col;c.beginPath();c.arc(lx,ly,4,0,7);c.fill()};
+  const a=S.buf.ldr.slice(-MAXPTS),b=S.buf.fd.slice(-MAXPTS);
+  plot(a,"#FBBF24");plot(b,"#38BDF8");
+  c.fillStyle="#64748B";c.textAlign="right";c.fillText(`Menampilkan ${a.length}/${MAXPTS} sampel terakhir`,pl+pw,h-10);
+}
+
+// ===== Kalibrasi =====
+const num=(s,name)=>{s=s.trim().replace(",",".");if(!s)return null;const v=Number(s);
+  if(isNaN(v))throw Error(`Nilai '${name}' harus berupa angka.`);
+  if(v<=0)throw Error(`Nilai '${name}' harus lebih besar dari 0.`);return v};
+const fx=v=>v==null?"":v.toFixed(1);
+function syncCal(){
+  set("iLdr",S.ldrOff+" ADC");set("iFd",S.fdOff+" ADC");set("iTh",S.th+" ADC");
+  $("thIn").value=S.th;set("legTh",`--- Ambang (${S.th})`);
+  $("rLdrMv").value=fx(S.ref.ldrMv);$("rLdrOhm").value=fx(S.ref.ldrOhm);$("rFdMv").value=fx(S.ref.fdMv);$("rFdUa").value=fx(S.ref.fdUa);
+}
+function recalc(){
+  if(S.rawLdr==null||S.rawFd==null)return;
+  const l=calAdc(S.rawLdr,S.ldrOff),f=calAdc(S.rawFd,S.fdOff);
+  S.L={ldr:l,fd:f,...electrical(l,f)};showElectrical();refreshSpec();
+}
+const payload=()=>({ldr_offset_adc:S.ldrOff,fd_offset_adc:S.fdOff,threshold_adc:S.th,
+  ref_ldr_mv:S.ref.ldrMv,ref_ldr_ohm:S.ref.ldrOhm,ref_fd_mv:S.ref.fdMv,ref_fd_ua:S.ref.fdUa});
+function applyData(d){
+  S.ldrOff=clamp(parseInt(d.ldr_offset_adc??0),0,1020);S.fdOff=clamp(parseInt(d.fd_offset_adc??0),0,1020);
+  S.th=clamp(parseInt(d.threshold_adc??DEF_TH),0,1023);
+  S.ref={ldrMv:d.ref_ldr_mv??null,ldrOhm:d.ref_ldr_ohm??null,fdMv:d.ref_fd_mv??null,fdUa:d.ref_fd_ua??null};
+  syncCal();recalc();updateStats();drawChart();
+}
+function loadLocal(){try{const t=localStorage.getItem(LS_KEY);if(t){applyData(JSON.parse(t));set("calMsg","Kalibrasi & referensi dimuat dari penyimpanan perangkat.")}}catch(e){}}
+$("calLdr").onclick=()=>{if(S.rawLdr==null)return alert("Belum ada data ADC LDR dari serial.");
+  S.ldrOff=clamp(S.rawLdr,0,1020);syncCal();set("calMsg",`Offset LDR terekam: ${S.ldrOff} ADC.`);recalc()};
+$("calFd").onclick=()=>{if(S.rawFd==null)return alert("Belum ada data ADC Fotodioda dari serial.");
+  S.fdOff=clamp(S.rawFd,0,1020);syncCal();set("calMsg",`Offset Fotodioda terekam: ${S.fdOff} ADC.`);recalc()};
+$("thApply").onclick=()=>{const v=parseInt(parseFloat($("thIn").value));
+  if(isNaN(v))return alert("Nilai ambang ADC harus berupa angka.");
+  if(v<0||v>1023)return alert("Nilai ambang ADC harus antara 0 dan 1023.");
+  S.th=v;syncCal();set("calMsg",`Garis ambang grafik diperbarui ke ${v} ADC.`);drawChart()};
+$("refApply").onclick=()=>{try{S.ref={ldrMv:num($("rLdrMv").value,"Ref. Vout LDR"),ldrOhm:num($("rLdrOhm").value,"Ref. R LDR"),
+  fdMv:num($("rFdMv").value,"Ref. Vout FD"),fdUa:num($("rFdUa").value,"Ref. Arus FD")}}catch(e){return alert(e.message)}
+  set("calMsg","Nilai referensi error berhasil diperbarui.");updateStats()};
+$("refCap").onclick=()=>{const L=S.L;if(L.ldrMv==null)return alert("Belum ada data sensor yang terbaca.");
+  S.ref.ldrMv=L.ldrMv>0?L.ldrMv:null;if(isFinite(L.ldrOhm))S.ref.ldrOhm=L.ldrOhm;
+  S.ref.fdMv=L.fdMv>0?L.fdMv:null;S.ref.fdUa=L.fdUa>0?L.fdUa:null;
+  syncCal();set("calMsg","Pembacaan saat ini disimpan sebagai referensi error.");updateStats()};
+$("calSave").onclick=()=>{const t=JSON.stringify(payload(),null,2);
+  try{localStorage.setItem(LS_KEY,t)}catch(e){}
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"application/json"}));
+  a.download="calibration.json";a.click();URL.revokeObjectURL(a.href);
+  set("calMsg","Kalibrasi & referensi tersimpan di perangkat dan diunduh sebagai 'calibration.json'.")};
+$("calLoad").onclick=()=>$("calFile").click();
+$("calFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{applyData(JSON.parse(await f.text()));localStorage.setItem(LS_KEY,JSON.stringify(payload()));set("calMsg",`Kalibrasi & referensi dimuat dari '${f.name}'.`)}
+  catch(err){alert("Berkas kalibrasi tidak valid: "+err.message)}e.target.value=""};
+$("calReset").onclick=()=>{S.ldrOff=0;S.fdOff=0;S.th=DEF_TH;S.ref={ldrMv:null,ldrOhm:null,fdMv:null,fdUa:null};
+  try{localStorage.removeItem(LS_KEY)}catch(e){}
+  syncCal();set("calMsg","Kalibrasi & referensi dikembalikan ke nilai default.");recalc();updateStats();drawChart()};
+
+// ===== Reset statistik =====
+$("btnReset").onclick=()=>{resetBuf();
+  set("s1","ADC  | Min: -  Max: -  Avg: -  Std: -");set("s4","ADC  | Min: -  Max: -  Avg: -  Std: -");
+  for(const i of["s2","s5"])set(i,"Vout | Avg: -  | Std: -  | Err Ref: -");
+  set("s3","R    | Avg: -  | Std: -  | Err Ref: -");set("s6","Arus | Avg: -  | Std: -  | Err Ref: -");
+  set("recState","Data direset. Menunggu data...");set("recTime","Waktu: --- ms");
+  set("recR1","R Awal : ---");set("recR2","R Akhir: ---");set("recRate","Laju: --- ADC/s");
+  refreshSpec();drawChart()};
+
+// ===== Serial (Web Serial API) =====
+let port=null,reader=null,pipeDone=null,latest=null,wantClose=false;
+function status(t,col){set("status",t);$("dot").style.background=col}
+async function readLoop(){
+  const dec=new TextDecoderStream();pipeDone=port.readable.pipeTo(dec.writable).catch(()=>{});
+  reader=dec.readable.getReader();let buf="";
+  try{while(true){const{value,done}=await reader.read();if(done)break;buf+=value;let i;
+    while((i=buf.indexOf("\n"))>=0){const p=buf.slice(0,i).trim().split(",").map(s=>s.trim());buf=buf.slice(i+1);
+      if(p.length===3||p.length===4)latest=p}}}
+  catch(e){if(!wantClose)status("Terputus: "+e.message,"#EF4444")}
+  finally{try{reader.releaseLock()}catch(e){}}
+}
+async function disconnect(){
+  wantClose=true;
+  try{if(reader)await reader.cancel()}catch(e){}
+  try{if(pipeDone)await pipeDone}catch(e){}
+  try{if(port)await port.close()}catch(e){}
+  port=null;reader=null;wantClose=false;
+}
+async function openPort(p){
+  try{await p.open({baudRate:BAUD});port=p;wantClose=false;
+    status(`Terhubung (${BAUD} bps)`,"#22C55E");$("btnConn").textContent="Sambung Ulang";readLoop()}
+  catch(e){port=null;status("Gagal membuka port: "+e.message,"#EF4444")}
+}
+$("btnConn").onclick=async()=>{
+  if(!("serial"in navigator))return alert("Browser ini tidak mendukung Web Serial API. Gunakan Chrome atau Edge di desktop/Android.");
+  if(port)await disconnect();
+  status("Menghubungkan...","#F59E0B");
+  try{await openPort(await navigator.serial.requestPort())}
+  catch(e){status(e.name==="NotFoundError"?"Pemilihan port dibatalkan.":"Gagal: "+e.message,"#EF4444")}
+};
+if("serial"in navigator){
+  navigator.serial.getPorts().then(ps=>{if(ps.length)openPort(ps[0])}).catch(()=>{});
+  navigator.serial.addEventListener("disconnect",()=>{port=null;status("Perangkat serial dicabut.","#EF4444")});
+}else status("Web Serial tidak didukung browser ini (pakai Chrome/Edge).","#EF4444");
+
+// ===== Polling tiap 400 ms (ambil baris terbaru, seperti versi Python) =====
+setInterval(()=>{
+  const p=latest;latest=null;if(!p)return;
+  const rl=parseInt(parseFloat(p[0])),rf=parseInt(parseFloat(p[1]));
+  if(isNaN(rl)||isNaN(rf))return;
+  S.rawLdr=rl;S.rawFd=rf;
+  const on=p[2]==="1",lamp=$("lamp");
+  lamp.textContent=on?"LAMPU: ON":"LAMPU: OFF";
+  lamp.style.background=on?"#14532D":"#1E293B";lamp.style.color=on?"#4ADE80":"#94A3B8";
+  const l=calAdc(rl,S.ldrOff),f=calAdc(rf,S.fdOff),e=electrical(l,f);
+  S.L={ldr:l,fd:f,...e};showElectrical();
+  const b=S.buf;b.ldr.push(l);b.fd.push(f);b.ldrMv.push(e.ldrMv);if(isFinite(e.ldrOhm))b.ldrOhm.push(e.ldrOhm);
+  b.fdMv.push(e.fdMv);b.fdUa.push(e.fdUa);
+  for(const k in b)if(b[k].length>300)b[k].shift();
+  updateStats();updateRecovery(l,e.ldrOhm,performance.now()/1000);refreshSpec();drawChart();
+},400);
+
+// ===== Tab, install, service worker =====
+$("nav").onclick=e=>{const t=e.target.dataset.t;if(!t)return;
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b===e.target));
+  document.querySelectorAll(".tab").forEach(s=>s.classList.toggle("on",s.id===t));
+  if(t==="t2")drawChart()};
+window.addEventListener("resize",drawChart);
+let dp=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();dp=e;$("btnInstall").hidden=false});
+$("btnInstall").onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=null;$("btnInstall").hidden=true};
+if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+
+buildSpec();loadLocal();syncCal();refreshSpec();
+</script>
+</body>
+</html>
